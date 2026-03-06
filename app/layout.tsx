@@ -29,7 +29,7 @@ export default function RootLayout({
       <body
         className={`${geistSans.variable} ${geistMono.variable} antialiased`}
       >
-        <ClerkProvider>
+        <ClerkProvider afterSignOutUrl="/sign-in">
           {children}
           <RequestFlowPanel />
         </ClerkProvider>

@@ -67,7 +67,7 @@ export default async function HealthStatusPage() {
                     MediFlow
                 </div>
                 <UserButton
-                    afterSignOutUrl="/sign-in"
+
                     appearance={{
                         elements: {
                             avatarBox: "w-8 h-8 ring-2 ring-white/10 hover:ring-sky-400/50 transition-all rounded-full",

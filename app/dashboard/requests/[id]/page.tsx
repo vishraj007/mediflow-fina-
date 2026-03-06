@@ -100,7 +100,7 @@ export default async function RequestDetailPage({
           MediFlow
         </div>
         <UserButton
-          afterSignOutUrl="/sign-in"
+
           appearance={{
             elements: {
               avatarBox:

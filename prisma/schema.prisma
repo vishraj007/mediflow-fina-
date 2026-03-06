@@ -16,13 +16,15 @@ model User {
   clerkId    String  @unique
   email      String  @unique
   role       Role    @default(USER)
-  department String? // for STAFF users
+  department String?
 
   createdAt DateTime @default(now())
   updatedAt DateTime @updatedAt
 
   requests      Request[]
   prescriptions Prescription[]
+
+  bills Bill[]   // ✅ added relation
 }
 
 //////////////////////////////////////////////////////
@@ -41,40 +43,42 @@ model Doctor {
 
   createdAt DateTime @default(now())
 
-  // 🔹 Normal patient cases assigned
   requests Request[]
 
-  // 🔹 Prescriptions written
   prescriptions Prescription[]
 
-  // 🔹 Lab tests assigned to this lab doctor
   labTests LabTest[] @relation("LabDoctorTests")
 
-  // 🔹 Doctor reports written
   reports DoctorReport[]
+}
+
+//////////////////////////////////////////////////////
+// CHAT SYSTEM
+//////////////////////////////////////////////////////
+
+model ChatRoom {
+  id          String   @id @default(uuid())
+  departmentA String
+  departmentB String
+  createdAt   DateTime @default(now())
+
+  messages Message[]
+}
+
+model Message {
+  id        String   @id @default(uuid())
+  roomId    String
+  senderId  String
+  content   String
+  createdAt DateTime @default(now())
+
+  room ChatRoom @relation(fields: [roomId], references: [id])
 }
 
 //////////////////////////////////////////////////////
 // REQUEST MODEL (Main Case Model)
 //////////////////////////////////////////////////////
-model ChatRoom {
-  id            String   @id @default(uuid())
-  departmentA   String
-  departmentB   String
-  createdAt     DateTime @default(now())
 
-  messages      Message[]
-}
-
-model Message {
-  id        String   @id @default(uuid())
-  roomId   String
-  senderId String
-  content  String
-  createdAt DateTime @default(now())
-
-  room     ChatRoom @relation(fields: [roomId], references: [id])
-}
 model Request {
   id          String      @id @default(cuid())
   type        RequestType
@@ -84,27 +88,25 @@ model Request {
   priority    Priority    @default(MEDIUM)
   status      Status      @default(PENDING)
 
-  // 🔹 Appointment & medical info
   appointmentDate DateTime?
   wardType        String?
   doctorName      String?
 
-  // 🔹 Current handling doctor
   doctorId String?
   doctor   Doctor? @relation(fields: [doctorId], references: [id])
 
   createdAt DateTime @default(now())
   updatedAt DateTime @updatedAt
 
-  // 🔹 Patient
   userId String
-  user   User   @relation(fields: [userId], references: [id])
+  user   User @relation(fields: [userId], references: [id])
 
-  // 🔹 Relations
   logs          RequestLog[]
   prescriptions Prescription[]
   labTests      LabTest[]
   report        DoctorReport?
+
+  bills Bill[]  // ✅ added relation
 }
 
 //////////////////////////////////////////////////////
@@ -142,7 +144,7 @@ model Prescription {
   doctor   Doctor @relation(fields: [doctorId], references: [id])
 
   userId String
-  user   User   @relation(fields: [userId], references: [id])
+  user   User @relation(fields: [userId], references: [id])
 
   requestId String
   request   Request @relation(fields: [requestId], references: [id])
@@ -161,7 +163,7 @@ model LabTest {
   requestId String
   request   Request @relation(fields: [requestId], references: [id])
 
-  department String // Radiology / Pathology / Blood Lab / Cardiac Lab
+  department String
   testType   String
 
   status LabStatus @default(PENDING)
@@ -192,16 +194,14 @@ model DoctorReport {
   age         String?
   gender      String?
 
-  // Vitals (flat fields)
   vitalsBp     String?
   vitalsPulse  String?
   vitalsTemp   String?
   vitalsWeight String?
 
-  // Clinical
-  symptoms    String? // JSON array as text
+  symptoms    String?
   diagnosis   String?
-  medications String? // JSON array as text
+  medications String?
   advice      String?
   nextVisit   String?
 
@@ -210,8 +210,48 @@ model DoctorReport {
 }
 
 //////////////////////////////////////////////////////
+// BILLING MODELS
+//////////////////////////////////////////////////////
+
+model Bill {
+  id String @id @default(cuid())
+
+  requestId String
+  request   Request @relation(fields: [requestId], references: [id])
+
+  userId String
+  user   User @relation(fields: [userId], references: [id])
+
+  totalAmount Float @default(0)
+  status BillStatus @default(PENDING)
+
+  createdAt DateTime @default(now())
+
+  items BillItem[]   // ✅ added reverse relation
+}
+
+model BillItem {
+  id String @id @default(cuid())
+
+  billId String
+  bill   Bill @relation(fields: [billId], references: [id])
+
+  itemType String
+  description String
+
+  amount Float
+  createdAt DateTime @default(now())
+}
+
+//////////////////////////////////////////////////////
 // ENUMS
 //////////////////////////////////////////////////////
+
+enum BillStatus {
+  PENDING
+  GENERATED
+  PAID
+}
 
 enum LabStatus {
   PENDING

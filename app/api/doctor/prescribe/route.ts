@@ -1,6 +1,7 @@
 import { prisma } from "@/lib/prisma";
 import { getDoctorFromToken } from "@/lib/doctorAuth";
 import { NextResponse } from "next/server";
+import { CHARGES } from "@/lib/charges";
 
 export async function POST(req: Request) {
   const doctor = await getDoctorFromToken();
@@ -11,6 +12,14 @@ export async function POST(req: Request) {
 
   const { requestId, medication, dosage, frequency } = await req.json();
 
+  if (!requestId || !medication || !dosage || !frequency) {
+    return NextResponse.json({ error: "Missing fields" }, { status: 400 });
+  }
+
+  //////////////////////////////////////////////////////
+  // 🔎 Find Request
+  //////////////////////////////////////////////////////
+
   const request = await prisma.request.findUnique({
     where: { id: requestId },
   });
@@ -19,7 +28,10 @@ export async function POST(req: Request) {
     return NextResponse.json({ error: "Request not found" }, { status: 404 });
   }
 
-  // 🔐 Ensure doctor is assigned to this request
+  //////////////////////////////////////////////////////
+  // 🔐 Ensure doctor is assigned
+  //////////////////////////////////////////////////////
+
   if (request.doctorId !== doctor.id) {
     return NextResponse.json(
       { error: "You are not assigned to this case" },
@@ -27,7 +39,10 @@ export async function POST(req: Request) {
     );
   }
 
-  // Create prescription properly linked
+  //////////////////////////////////////////////////////
+  // 💊 Create Prescription
+  //////////////////////////////////////////////////////
+
   await prisma.prescription.create({
     data: {
       medication,
@@ -40,7 +55,40 @@ export async function POST(req: Request) {
     },
   });
 
-  // Add log
+  //////////////////////////////////////////////////////
+  // 💳 BILLING LOGIC
+  //////////////////////////////////////////////////////
+
+  const bill = await prisma.bill.findFirst({
+    where: { requestId },
+  });
+
+  if (bill) {
+    // Add bill item
+    await prisma.billItem.create({
+      data: {
+        billId: bill.id,
+        itemType: "PRESCRIPTION",
+        description: medication,
+        amount: CHARGES.PRESCRIPTION,
+      },
+    });
+
+    // Update total bill
+    await prisma.bill.update({
+      where: { id: bill.id },
+      data: {
+        totalAmount: {
+          increment: CHARGES.PRESCRIPTION,
+        },
+      },
+    });
+  }
+
+  //////////////////////////////////////////////////////
+  // 📝 Timeline Log
+  //////////////////////////////////////////////////////
+
   await prisma.requestLog.create({
     data: {
       requestId: request.id,
@@ -51,5 +99,11 @@ export async function POST(req: Request) {
     },
   });
 
-  return NextResponse.json({ success: true });
+  //////////////////////////////////////////////////////
+  // RESPONSE
+  //////////////////////////////////////////////////////
+
+  return NextResponse.json({
+    success: true,
+  });
 }

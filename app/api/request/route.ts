@@ -1,9 +1,11 @@
 import { prisma } from "@/lib/prisma";
 import { currentUser } from "@clerk/nextjs/server";
 import { NextResponse } from "next/server";
+import { CHARGES } from "@/lib/charges";
 
 export async function POST(req: Request) {
   const user = await currentUser();
+
   if (!user) {
     return NextResponse.json({ error: "Unauthorized" }, { status: 401 });
   }
@@ -21,7 +23,10 @@ export async function POST(req: Request) {
   let assignedDoctor = null;
   let status = "PENDING";
 
+  //////////////////////////////////////////////////////
   // 🚨 EMERGENCY AUTO ASSIGN
+  //////////////////////////////////////////////////////
+
   if (data.type === "EMERGENCY") {
     assignedDoctor = await prisma.doctor.findFirst({
       where: {
@@ -40,7 +45,10 @@ export async function POST(req: Request) {
     status = "IN_PROGRESS";
   }
 
-  // 📅 APPOINTMENT — Use selected doctor
+  //////////////////////////////////////////////////////
+  // 📅 APPOINTMENT — Assign selected doctor
+  //////////////////////////////////////////////////////
+
   if (data.type === "APPOINTMENT" && data.doctorId) {
     assignedDoctor = await prisma.doctor.findUnique({
       where: { id: data.doctorId },
@@ -56,7 +64,10 @@ export async function POST(req: Request) {
     status = "IN_PROGRESS";
   }
 
-  // 1️⃣ Create request
+  //////////////////////////////////////////////////////
+  // 1️⃣ CREATE REQUEST
+  //////////////////////////////////////////////////////
+
   const request = await prisma.request.create({
     data: {
       type: data.type,
@@ -75,32 +86,75 @@ export async function POST(req: Request) {
     },
   });
 
-  // 2️⃣ Timeline log: Request created
+  //////////////////////////////////////////////////////
+  // 💳 AUTO CREATE BILL
+  //////////////////////////////////////////////////////
+
+  if (data.type === "APPOINTMENT" || data.type === "EMERGENCY") {
+    const amount =
+      data.type === "EMERGENCY"
+        ? CHARGES.EMERGENCY
+        : CHARGES.APPOINTMENT;
+
+    await prisma.bill.create({
+      data: {
+        requestId: request.id,
+        userId: dbUser.id,
+        totalAmount: amount,
+
+        items: {
+          create: {
+            itemType: data.type,
+            description:
+              data.type === "EMERGENCY"
+                ? "Emergency Consultation"
+                : "Doctor Appointment Booking",
+            amount: amount,
+          },
+        },
+      },
+    });
+  }
+
+  //////////////////////////////////////////////////////
+  // 2️⃣ TIMELINE LOG — REQUEST CREATED
+  //////////////////////////////////////////////////////
+
   await prisma.requestLog.create({
     data: {
       requestId: request.id,
       department: data.department,
       action:
         data.type === "EMERGENCY"
-          ? `Emergency request received — POST /api/request 200 (priority: ${data.priority ?? "MEDIUM"})`
+          ? `Emergency request received — POST /api/request 200`
           : `${data.type.charAt(0) + data.type.slice(1).toLowerCase()} request submitted — POST /api/request 200`,
       performedBy: dbUser.email,
       status: "COMPLETED",
     },
   });
 
-  // 3️⃣ Doctor assigned log
+  //////////////////////////////////////////////////////
+  // 3️⃣ TIMELINE LOG — DOCTOR ASSIGNED
+  //////////////////////////////////////////////////////
+
   if (assignedDoctor) {
     await prisma.requestLog.create({
       data: {
         requestId: request.id,
         department: assignedDoctor.department,
-        action: `Auto-assigned to ${assignedDoctor.name} (dept: ${assignedDoctor.department}, available: true) — PUT /api/request/${request.id.slice(-8)} 200`,
+        action: `Auto-assigned to ${assignedDoctor.name} (dept: ${assignedDoctor.department})`,
         performedBy: "System",
         status: "IN_PROGRESS",
       },
     });
   }
 
-  return NextResponse.json({ success: true });
+  //////////////////////////////////////////////////////
+  // RESPONSE
+  //////////////////////////////////////////////////////
+
+  return NextResponse.json({
+    success: true,
+    requestId: request.id,
+  });
 }

@@ -18,23 +18,33 @@ function statusBadge(status: string) {
   return map[status] ?? "bg-slate-500/10 text-slate-400 ring-1 ring-slate-500/30";
 }
 
+function billStatusBadge(status: string) {
+  const map: Record<string, string> = {
+    PAID:    "bg-emerald-500/10 text-emerald-400 ring-1 ring-emerald-500/30",
+    UNPAID:  "bg-rose-500/10 text-rose-400 ring-1 ring-rose-500/30",
+    PARTIAL: "bg-amber-500/10 text-amber-400 ring-1 ring-amber-500/30",
+    WAIVED:  "bg-slate-500/10 text-slate-400 ring-1 ring-slate-500/30",
+  };
+  return map[status] ?? "bg-slate-500/10 text-slate-400 ring-1 ring-slate-500/30";
+}
+
 function priorityConfig(priority: string) {
   const map: Record<string, { dot: string; text: string }> = {
-    LOW: { dot: "bg-slate-400", text: "text-slate-400" },
-    MEDIUM: { dot: "bg-amber-400", text: "text-amber-400" },
-    HIGH: { dot: "bg-orange-400", text: "text-orange-400" },
-    CRITICAL: { dot: "bg-rose-400", text: "text-rose-400" },
+    LOW:      { dot: "bg-slate-400",  text: "text-slate-400" },
+    MEDIUM:   { dot: "bg-amber-400",  text: "text-amber-400" },
+    HIGH:     { dot: "bg-orange-400", text: "text-orange-400" },
+    CRITICAL: { dot: "bg-rose-400",   text: "text-rose-400" },
   };
   return map[priority] ?? { dot: "bg-slate-400", text: "text-slate-400" };
 }
 
 function typeIcon(type: string) {
   const map: Record<string, string> = {
-    APPOINTMENT: "🗓",
-    LAB_TEST: "🧪",
-    EMERGENCY: "🚨",
-    PRESCRIPTION: "💊",
-    ROOM_BOOKING: "🛏",
+    APPOINTMENT:     "🗓",
+    LAB_TEST:        "🧪",
+    EMERGENCY:       "🚨",
+    PRESCRIPTION:    "💊",
+    ROOM_BOOKING:    "🛏",
     REPORT_DOWNLOAD: "📄",
   };
   return map[type] ?? "📋";
@@ -135,6 +145,19 @@ export default async function Dashboard() {
     take: 3,
   });
 
+  // ── Bills: fetch for all user request IDs ──────────────────────────────
+  const requestIds = requests.map((r) => r.id);
+  const bills = await prisma.bill.findMany({
+    where: { requestId: { in: requestIds } },
+    include: { items: true },
+    orderBy: { createdAt: "desc" },
+    take: 5,
+  });
+
+  const totalUnpaid = bills
+    .filter((b) => (b.status as string) === "UNPAID" || (b.status as string) === "PARTIAL")
+    .reduce((sum, b) => sum + Number(b.totalAmount), 0);
+
   const activeCheckups = requests.filter((r) =>
     ["PENDING", "APPROVED", "IN_PROGRESS"].includes(r.status)
   );
@@ -142,10 +165,10 @@ export default async function Dashboard() {
   const now = new Date();
 
   const stats = [
-    { label: "Total", value: requests.length, color: "text-slate-100", sub: "All time" },
-    { label: "Pending", value: requests.filter((r) => r.status === "PENDING").length, color: "text-amber-400", sub: "Awaiting review" },
-    { label: "In Progress", value: requests.filter((r) => r.status === "IN_PROGRESS").length, color: "text-sky-400", sub: "Being processed" },
-    { label: "Completed", value: requests.filter((r) => r.status === "COMPLETED").length, color: "text-violet-400", sub: "Successfully done" },
+    { label: "Total",       value: requests.length,                                          color: "text-slate-100", sub: "All time" },
+    { label: "Pending",     value: requests.filter((r) => r.status === "PENDING").length,    color: "text-amber-400", sub: "Awaiting review" },
+    { label: "In Progress", value: requests.filter((r) => r.status === "IN_PROGRESS").length, color: "text-sky-400",   sub: "Being processed" },
+    { label: "Completed",   value: requests.filter((r) => r.status === "COMPLETED").length,  color: "text-violet-400", sub: "Successfully done" },
   ];
 
   const displayName =
@@ -165,7 +188,6 @@ export default async function Dashboard() {
         <div className="flex items-center gap-3">
           <span className="hidden sm:block text-sm text-slate-400">{displayName}</span>
           <UserButton
-
             appearance={{
               elements: {
                 avatarBox: "w-8 h-8 ring-2 ring-white/10 hover:ring-sky-400/50 transition-all rounded-full",
@@ -211,8 +233,6 @@ export default async function Dashboard() {
           <p className="text-[10px] font-semibold uppercase tracking-widest text-slate-500 mb-4">
             Quick Actions
           </p>
-
-          {/* 5 equal columns on md+, 5 equal columns on sm, 2+3 wrap on mobile */}
           <div className="grid grid-cols-5 gap-3">
             {ACTIONS.map((a) => (
               <Link
@@ -220,39 +240,27 @@ export default async function Dashboard() {
                 href={a.href}
                 className={`group relative flex flex-col items-center justify-center text-center gap-3 px-3 py-5 rounded-2xl bg-white/[0.03] ring-1 ${a.ring} hover:-translate-y-1 hover:bg-white/[0.05] hover:shadow-xl ${a.glow} transition-all duration-200 overflow-hidden`}
               >
-                {/* Top accent bar */}
                 <span className={`absolute top-0 left-4 right-4 h-px ${a.bar} opacity-0 group-hover:opacity-40 transition-opacity duration-300`} />
-
-                {/* Icon bubble */}
                 <span className={`text-2xl leading-none w-12 h-12 rounded-xl ${a.iconBg} flex items-center justify-center shrink-0`}>
                   {a.icon}
                 </span>
-
-                {/* Label + desc */}
                 <div>
-                  <p className={`text-xs font-bold tracking-tight leading-snug ${a.text}`}>
-                    {a.label}
-                  </p>
-                  <p className="text-[10px] text-slate-500 mt-0.5 leading-tight">
-                    {a.desc}
-                  </p>
+                  <p className={`text-xs font-bold tracking-tight leading-snug ${a.text}`}>{a.label}</p>
+                  <p className="text-[10px] text-slate-500 mt-0.5 leading-tight">{a.desc}</p>
                 </div>
               </Link>
             ))}
           </div>
         </div>
 
-        {/* ── Active Checkups Summary ── */}
+        {/* ── Active Checkups ── */}
         {activeCheckups.length > 0 && (
           <div>
             <div className="flex items-center justify-between mb-4">
               <p className="text-[10px] font-semibold uppercase tracking-widest text-slate-500">
                 Active Checkups
               </p>
-              <Link
-                href="/dashboard/health-status"
-                className="text-xs text-sky-400 hover:text-sky-300 transition-colors font-medium"
-              >
+              <Link href="/dashboard/health-status" className="text-xs text-sky-400 hover:text-sky-300 transition-colors font-medium">
                 View all →
               </Link>
             </div>
@@ -296,10 +304,7 @@ export default async function Dashboard() {
               <p className="text-[10px] font-semibold uppercase tracking-widest text-slate-500">
                 Recent Prescriptions
               </p>
-              <Link
-                href="/dashboard/prescriptions"
-                className="text-xs text-emerald-400 hover:text-emerald-300 transition-colors font-medium"
-              >
+              <Link href="/dashboard/prescriptions" className="text-xs text-emerald-400 hover:text-emerald-300 transition-colors font-medium">
                 View all →
               </Link>
             </div>
@@ -309,8 +314,7 @@ export default async function Dashboard() {
                 return (
                   <div
                     key={rx.id}
-                    className={`bg-white/[0.03] border rounded-2xl p-4 ${isActive ? "border-emerald-500/15" : "border-white/[0.07] opacity-60"
-                      }`}
+                    className={`bg-white/[0.03] border rounded-2xl p-4 ${isActive ? "border-emerald-500/15" : "border-white/[0.07] opacity-60"}`}
                   >
                     <div className="flex items-center gap-2.5 mb-2">
                       <span className="text-lg">💊</span>
@@ -319,14 +323,87 @@ export default async function Dashboard() {
                     <p className="text-xs text-slate-500">{rx.dosage} · {rx.frequency}</p>
                     <div className="flex items-center justify-between mt-2">
                       <span className="text-[10px] text-slate-500">{rx.doctor.name}</span>
-                      <span className={`text-[10px] font-bold uppercase tracking-wider px-2 py-0.5 rounded-full ${isActive
-                        ? "bg-emerald-500/10 text-emerald-400"
-                        : "bg-slate-500/10 text-slate-500"
-                        }`}>
+                      <span className={`text-[10px] font-bold uppercase tracking-wider px-2 py-0.5 rounded-full ${isActive ? "bg-emerald-500/10 text-emerald-400" : "bg-slate-500/10 text-slate-500"}`}>
                         {isActive ? "Active" : "Expired"}
                       </span>
                     </div>
                   </div>
+                );
+              })}
+            </div>
+          </div>
+        )}
+
+        {/* ── Bills ── */}
+        {bills.length > 0 && (
+          <div>
+            <div className="flex items-center justify-between mb-4">
+              <div className="flex items-center gap-3">
+                <p className="text-[10px] font-semibold uppercase tracking-widest text-slate-500">
+                  Bills & Payments
+                </p>
+                {/* Unpaid amount badge */}
+                {totalUnpaid > 0 && (
+                  <span className="text-[10px] font-bold text-rose-400 bg-rose-500/10 ring-1 ring-rose-500/25 px-2.5 py-0.5 rounded-full">
+                    ₹{totalUnpaid.toLocaleString()} due
+                  </span>
+                )}
+              </div>
+              <Link href="/dashboard/bills" className="text-xs text-indigo-400 hover:text-indigo-300 transition-colors font-medium">
+                View all →
+              </Link>
+            </div>
+
+            <div className="bg-white/[0.02] border border-white/[0.07] rounded-2xl overflow-hidden">
+
+              {/* Table header */}
+              <div className="hidden md:grid grid-cols-[1fr_8rem_8rem_7rem_2rem] gap-4 px-6 py-3 bg-white/[0.03] border-b border-white/[0.06]">
+                {["Bill / Request", "Items", "Total", "Status", ""].map((h, i) => (
+                  <span key={i} className="text-[10px] font-semibold uppercase tracking-widest text-slate-600">
+                    {h}
+                  </span>
+                ))}
+              </div>
+
+              {bills.map((bill) => {
+                // Find the matching request for title
+                const req = requests.find((r) => r.id === bill.requestId);
+                return (
+                  <Link
+                    key={bill.id}
+                    href={`/dashboard/bills/${bill.requestId}`}
+                    className="flex flex-wrap md:grid md:grid-cols-[1fr_8rem_8rem_7rem_2rem] gap-x-4 gap-y-2 items-center px-6 py-4 border-b border-white/[0.04] last:border-b-0 hover:bg-white/[0.04] transition-colors cursor-pointer group"
+                  >
+                    {/* Bill / Request info */}
+                    <div className="min-w-0">
+                      <p className="text-sm font-semibold text-slate-200 truncate group-hover:text-white transition-colors">
+                        {req ? req.title : "Bill"}
+                      </p>
+                      <p className="text-[10px] text-slate-600 mt-0.5 font-mono truncate">
+                        #{bill.id.slice(0, 12)}…
+                      </p>
+                    </div>
+
+                    {/* Item count */}
+                    <span className="text-xs text-slate-500">
+                      {bill.items.length} item{bill.items.length !== 1 ? "s" : ""}
+                    </span>
+
+                    {/* Total */}
+                    <span className="text-sm font-bold text-slate-100">
+                      ₹{Number(bill.totalAmount).toLocaleString()}
+                    </span>
+
+                    {/* Status badge */}
+                    <span className={`inline-flex items-center text-[10px] font-bold uppercase tracking-wider px-2.5 py-1 rounded-full w-fit ${billStatusBadge(bill.status as string)}`}>
+                      {bill.status as string}
+                    </span>
+
+                    {/* Arrow */}
+                    <span className="hidden md:block text-slate-600 group-hover:text-slate-400 group-hover:translate-x-0.5 transition-all text-sm">
+                      →
+                    </span>
+                  </Link>
                 );
               })}
             </div>
@@ -353,19 +430,15 @@ export default async function Dashboard() {
               </div>
             ) : (
               <>
-                {/* Table header — desktop only */}
+                {/* Table header */}
                 <div className="hidden md:grid grid-cols-[2.5rem_1fr_7rem_9rem_6.5rem_7rem_2rem] gap-4 px-6 py-3 bg-white/[0.03] border-b border-white/[0.06]">
                   {["", "Request", "Department", "Status", "Priority", "Date", ""].map((h, i) => (
-                    <span
-                      key={i}
-                      className="text-[10px] font-semibold uppercase tracking-widest text-slate-600"
-                    >
+                    <span key={i} className="text-[10px] font-semibold uppercase tracking-widest text-slate-600">
                       {h}
                     </span>
                   ))}
                 </div>
 
-                {/* Rows — each row is a Link */}
                 {requests.map((req) => {
                   const p = priorityConfig(req.priority);
                   return (
@@ -404,7 +477,6 @@ export default async function Dashboard() {
                         })}
                       </span>
 
-                      {/* Arrow indicator */}
                       <span className="hidden md:block text-slate-600 group-hover:text-slate-400 group-hover:translate-x-0.5 transition-all text-sm">
                         →
                       </span>
@@ -415,8 +487,8 @@ export default async function Dashboard() {
             )}
           </div>
         </div>
-      </div>
 
+      </div>
     </div>
   );
 }

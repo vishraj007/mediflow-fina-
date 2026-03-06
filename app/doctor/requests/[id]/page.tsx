@@ -2,7 +2,7 @@ import { prisma } from "@/lib/prisma";
 import { getDoctorFromToken } from "@/lib/doctorAuth";
 import { redirect } from "next/navigation";
 import ActionButtons from "./ActionButton";
-import DoctorReportPanel from "./DoctorReportPanel";
+import DoctorReportPanel from "@/app/doctor/_components/DoctorReportPanel";
 import Link from "next/link";
 import ChatBadge from "../../_components/ChatBadge";
 
@@ -68,7 +68,6 @@ export default async function RequestDetail({ params }: PageProps) {
 
   const { id } = await params;
 
-  /* ✅ UPDATED FETCH WITH LAB TESTS */
   const request = await prisma.request.findUnique({
     where: { id },
     include: {
@@ -92,22 +91,22 @@ export default async function RequestDetail({ params }: PageProps) {
   // Parse JSON fields for the panel
   const reportData = rawReport
     ? {
-      patientName: rawReport.patientName,
-      date: rawReport.date,
-      age: rawReport.age ?? "",
-      gender: rawReport.gender ?? "",
-      vitalsBp: rawReport.vitalsBp ?? "",
-      vitalsPulse: rawReport.vitalsPulse ?? "",
-      vitalsTemp: rawReport.vitalsTemp ?? "",
-      vitalsWeight: rawReport.vitalsWeight ?? "",
-      symptoms: rawReport.symptoms ? JSON.parse(rawReport.symptoms) : [""],
-      diagnosis: rawReport.diagnosis ?? "",
-      medications: rawReport.medications
-        ? JSON.parse(rawReport.medications)
-        : [{ name: "", dosage: "", frequency: "", duration: "" }],
-      advice: rawReport.advice ?? "",
-      nextVisit: rawReport.nextVisit ?? "",
-    }
+        patientName: rawReport.patientName,
+        date: rawReport.date,
+        age: rawReport.age ?? "",
+        gender: rawReport.gender ?? "",
+        vitalsBp: rawReport.vitalsBp ?? "",
+        vitalsPulse: rawReport.vitalsPulse ?? "",
+        vitalsTemp: rawReport.vitalsTemp ?? "",
+        vitalsWeight: rawReport.vitalsWeight ?? "",
+        symptoms: rawReport.symptoms ? JSON.parse(rawReport.symptoms) : [""],
+        diagnosis: rawReport.diagnosis ?? "",
+        medications: rawReport.medications
+          ? JSON.parse(rawReport.medications)
+          : [{ name: "", dosage: "", frequency: "", duration: "" }],
+        advice: rawReport.advice ?? "",
+        nextVisit: rawReport.nextVisit ?? "",
+      }
     : null;
 
   // Allow access if doctor is currently assigned OR appeared in logs
@@ -150,10 +149,10 @@ export default async function RequestDetail({ params }: PageProps) {
 
       <div className="max-w-7xl mx-auto px-5 md:px-8 py-10">
 
-        {/* ── Two-column layout: Report | Main Content ── */}
+        {/* ── Two-column layout: Report Panel | Main Content ── */}
         <div className="grid grid-cols-[240px_1fr] gap-8">
 
-          {/* Left: Report Panel */}
+          {/* Left: Report Panel — sticky sidebar */}
           <div className="sticky top-24 self-start">
             <DoctorReportPanel
               requestId={id}
@@ -165,7 +164,7 @@ export default async function RequestDetail({ params }: PageProps) {
           </div>
 
           {/* Right: Main Content */}
-          <div className="space-y-8">
+          <div className="space-y-8 min-w-0">
 
             {/* ── Referred Banner ── */}
             {isReadOnly && (
@@ -173,9 +172,11 @@ export default async function RequestDetail({ params }: PageProps) {
                 <span className="text-2xl">🔁</span>
                 <div>
                   <p className="text-sm font-bold text-amber-400">This case has been referred</p>
-                  <p className="text-xs text-amber-400/60 mt-0.5">You can view the history but cannot take any actions on this case.</p>
+                  <p className="text-xs text-amber-400/60 mt-0.5">
+                    You can view the history but cannot take any actions on this case.
+                  </p>
                 </div>
-                <span className="ml-auto text-[10px] font-bold uppercase tracking-wider text-amber-400 bg-amber-500/10 ring-1 ring-amber-500/30 px-3 py-1 rounded-full">
+                <span className="ml-auto text-[10px] font-bold uppercase tracking-wider text-amber-400 bg-amber-500/10 ring-1 ring-amber-500/30 px-3 py-1 rounded-full shrink-0">
                   Referred
                 </span>
               </div>
@@ -184,11 +185,11 @@ export default async function RequestDetail({ params }: PageProps) {
             {/* ── Request Header ── */}
             <div className="bg-white/[0.03] border border-white/[0.07] rounded-2xl p-6">
               <div className="flex items-start justify-between gap-4 flex-wrap">
-                <div>
+                <div className="min-w-0">
                   <p className="text-[10px] font-semibold uppercase tracking-widest text-slate-500 mb-1">
                     Request
                   </p>
-                  <h2 className="text-xl font-extrabold tracking-tight text-slate-100">
+                  <h2 className="text-xl font-extrabold tracking-tight text-slate-100 truncate">
                     {request.title}
                   </h2>
                   <p className="text-sm text-slate-500 mt-1.5 flex items-center gap-1.5">
@@ -198,7 +199,7 @@ export default async function RequestDetail({ params }: PageProps) {
                     Patient: {request.user.email}
                   </p>
                 </div>
-                <span className={`inline-flex items-center text-[10px] font-bold uppercase tracking-wider px-3 py-1 rounded-full ${isReadOnly ? "bg-amber-500/10 text-amber-400 ring-1 ring-amber-500/30" : statusBadge(request.status)}`}>
+                <span className={`inline-flex items-center text-[10px] font-bold uppercase tracking-wider px-3 py-1 rounded-full shrink-0 ${isReadOnly ? "bg-amber-500/10 text-amber-400 ring-1 ring-amber-500/30" : statusBadge(request.status)}`}>
                   {isReadOnly ? "REFERRED" : request.status.replace("_", " ")}
                 </span>
               </div>
@@ -231,7 +232,7 @@ export default async function RequestDetail({ params }: PageProps) {
                           <StatusIcon status={log.status} />
                           {!isLast && <div className="w-px flex-1 bg-white/[0.08] mt-1 min-h-[2rem]" />}
                         </div>
-                        <div className={`pb-6 flex-1 min-w-0 ${isLast ? "pb-2" : ""}`}>
+                        <div className={`flex-1 min-w-0 ${isLast ? "pb-2" : "pb-6"}`}>
                           <span className={`inline-flex items-center text-[10px] font-bold uppercase tracking-widest px-2 py-0.5 rounded mb-1.5 ${deptColor(log.department)}`}>
                             {log.department}
                           </span>
@@ -240,7 +241,7 @@ export default async function RequestDetail({ params }: PageProps) {
                           </p>
                           {log.performedBy && (
                             <p className="text-xs text-slate-500 mt-1 flex items-center gap-1">
-                              <svg className="w-3 h-3" fill="none" viewBox="0 0 24 24" stroke="currentColor" strokeWidth={2}>
+                              <svg className="w-3 h-3 shrink-0" fill="none" viewBox="0 0 24 24" stroke="currentColor" strokeWidth={2}>
                                 <path strokeLinecap="round" strokeLinejoin="round" d="M16 7a4 4 0 11-8 0 4 4 0 018 0zM12 14a7 7 0 00-7 7h14a7 7 0 00-7-7z" />
                               </svg>
                               By {log.performedBy}
@@ -275,7 +276,7 @@ export default async function RequestDetail({ params }: PageProps) {
                     <div key={pres.id} className="bg-white/[0.03] border border-white/[0.06] rounded-xl px-5 py-4">
                       <div className="flex items-start justify-between gap-3 flex-wrap">
                         <p className="text-sm font-bold text-slate-200">{pres.medication}</p>
-                        <span className="text-[10px] font-semibold uppercase tracking-wider text-emerald-400 bg-emerald-500/10 ring-1 ring-emerald-500/30 px-2 py-0.5 rounded-full">
+                        <span className="text-[10px] font-semibold uppercase tracking-wider text-emerald-400 bg-emerald-500/10 ring-1 ring-emerald-500/30 px-2 py-0.5 rounded-full shrink-0">
                           Active
                         </span>
                       </div>
@@ -313,13 +314,13 @@ export default async function RequestDetail({ params }: PageProps) {
 
                       {/* Test header */}
                       <div className="flex items-start justify-between gap-3 flex-wrap">
-                        <div className="space-y-1">
+                        <div className="space-y-1 min-w-0">
                           <p className="text-sm font-bold text-slate-200">{test.testType}</p>
                           <span className={`inline-flex items-center text-[10px] font-bold uppercase tracking-widest px-2 py-0.5 rounded ${deptColor(test.department)}`}>
                             {test.department}
                           </span>
                         </div>
-                        <span className={`text-[10px] font-bold uppercase tracking-wider px-2.5 py-1 rounded-full ${labStatusBadge(test.status)}`}>
+                        <span className={`text-[10px] font-bold uppercase tracking-wider px-2.5 py-1 rounded-full shrink-0 ${labStatusBadge(test.status)}`}>
                           {test.status.replace("_", " ")}
                         </span>
                       </div>
@@ -327,7 +328,7 @@ export default async function RequestDetail({ params }: PageProps) {
                       {/* Lab doctor */}
                       {test.labDoctor && (
                         <p className="text-xs text-slate-500 flex items-center gap-1.5">
-                          <svg className="w-3 h-3" fill="none" viewBox="0 0 24 24" stroke="currentColor" strokeWidth={2}>
+                          <svg className="w-3 h-3 shrink-0" fill="none" viewBox="0 0 24 24" stroke="currentColor" strokeWidth={2}>
                             <path strokeLinecap="round" strokeLinejoin="round" d="M16 7a4 4 0 11-8 0 4 4 0 018 0zM12 14a7 7 0 00-7 7h14a7 7 0 00-7-7z" />
                           </svg>
                           Lab Doctor: {test.labDoctor.name}
@@ -349,6 +350,7 @@ export default async function RequestDetail({ params }: PageProps) {
               )}
             </div>
 
+            {/* ── Action Buttons (active cases only) ── */}
             {!isReadOnly && request.status !== "COMPLETED" && (
               <ActionButtons requestId={request.id} doctors={doctors} />
             )}

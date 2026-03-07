@@ -1,37 +1,39 @@
-import { NextResponse } from "next/server";
 import { prisma } from "@/lib/prisma";
 import bcrypt from "bcryptjs";
 import jwt from "jsonwebtoken";
+import { NextResponse } from "next/server";
 
 export async function POST(req: Request) {
+
   const { email, password } = await req.json();
 
   const doctor = await prisma.doctor.findUnique({
-    where: { email },
+    where: { email }
   });
 
   if (!doctor) {
-    return NextResponse.json({ error: "Invalid email" }, { status: 401 });
+    return NextResponse.json({ error: "Doctor not found" }, { status: 404 });
   }
-  //@ts-ignore
-  const isValid = await bcrypt.compare(password, doctor.password);
 
-  if (!isValid) {
+  const passwordMatch = await bcrypt.compare(password, doctor.password);
+
+  if (!passwordMatch) {
     return NextResponse.json({ error: "Invalid password" }, { status: 401 });
   }
 
   const token = jwt.sign(
     { doctorId: doctor.id },
     process.env.JWT_SECRET!,
-    { expiresIn: "1d" }
+    { expiresIn: "7d" }
   );
 
-  const response = NextResponse.json({ success: true });
+  const response = NextResponse.json({
+    success: true,
+    role: doctor.role
+  });
 
   response.cookies.set("doctor_token", token, {
     httpOnly: true,
-    secure: process.env.NODE_ENV === "production",
-    sameSite: "lax",
     path: "/",
   });
 

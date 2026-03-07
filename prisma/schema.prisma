@@ -21,14 +21,14 @@ model User {
   createdAt DateTime @default(now())
   updatedAt DateTime @updatedAt
 
-  requests      Request[]
-  prescriptions Prescription[]
-
-  bills Bill[]   // ✅ added relation
+  requests        Request[]
+  prescriptions   Prescription[]
+  bills           Bill[]
+  pharmacyOrders  PharmacyOrder[]
 }
 
 //////////////////////////////////////////////////////
-// DOCTOR MODEL
+// DOCTOR / STAFF MODEL
 //////////////////////////////////////////////////////
 
 model Doctor {
@@ -41,6 +41,8 @@ model Doctor {
   imageUrl       String?
   available      Boolean @default(true)
 
+  role DoctorRole @default(DOCTOR)
+
   createdAt DateTime @default(now())
 
   requests Request[]
@@ -50,6 +52,8 @@ model Doctor {
   labTests LabTest[] @relation("LabDoctorTests")
 
   reports DoctorReport[]
+
+  pharmacyOrders PharmacyOrder[] @relation("PharmacyStaffOrders")
 }
 
 //////////////////////////////////////////////////////
@@ -76,7 +80,7 @@ model Message {
 }
 
 //////////////////////////////////////////////////////
-// REQUEST MODEL (Main Case Model)
+// REQUEST MODEL (PATIENT CASE)
 //////////////////////////////////////////////////////
 
 model Request {
@@ -90,9 +94,10 @@ model Request {
 
   appointmentDate DateTime?
   wardType        String?
-  doctorName      String?
 
   doctorId String?
+  doctorName String? 
+ 
   doctor   Doctor? @relation(fields: [doctorId], references: [id])
 
   createdAt DateTime @default(now())
@@ -105,8 +110,7 @@ model Request {
   prescriptions Prescription[]
   labTests      LabTest[]
   report        DoctorReport?
-
-  bills Bill[]  // ✅ added relation
+  bills         Bill[]
 }
 
 //////////////////////////////////////////////////////
@@ -125,10 +129,12 @@ model RequestLog {
   status      LogStatus
 
   createdAt DateTime @default(now())
+
+  @@index([requestId])
 }
 
 //////////////////////////////////////////////////////
-// PRESCRIPTION MODEL
+// PRESCRIPTION
 //////////////////////////////////////////////////////
 
 model Prescription {
@@ -151,10 +157,12 @@ model Prescription {
 
   createdAt DateTime @default(now())
   updatedAt DateTime @updatedAt
+
+  pharmacyOrders PharmacyOrder[]   // ✅ FIX ADDED
 }
 
 //////////////////////////////////////////////////////
-// LAB TEST MODEL
+// LAB TEST
 //////////////////////////////////////////////////////
 
 model LabTest {
@@ -177,7 +185,7 @@ model LabTest {
 }
 
 //////////////////////////////////////////////////////
-// DOCTOR REPORT MODEL
+// DOCTOR REPORT
 //////////////////////////////////////////////////////
 
 model DoctorReport {
@@ -210,7 +218,28 @@ model DoctorReport {
 }
 
 //////////////////////////////////////////////////////
-// BILLING MODELS
+// PHARMACY SYSTEM
+//////////////////////////////////////////////////////
+
+model PharmacyOrder {
+  id String @id @default(cuid())
+
+  userId String
+  user   User @relation(fields: [userId], references: [id])
+
+  prescriptionId String
+  prescription   Prescription @relation(fields: [prescriptionId], references: [id])
+
+  staffId String?
+  staff   Doctor? @relation("PharmacyStaffOrders", fields: [staffId], references: [id])
+
+  status PharmacyStatus @default(PENDING)
+
+  createdAt DateTime @default(now())
+}
+
+//////////////////////////////////////////////////////
+// BILLING SYSTEM
 //////////////////////////////////////////////////////
 
 model Bill {
@@ -227,7 +256,7 @@ model Bill {
 
   createdAt DateTime @default(now())
 
-  items BillItem[]   // ✅ added reverse relation
+  items BillItem[]
 }
 
 model BillItem {
@@ -238,14 +267,28 @@ model BillItem {
 
   itemType String
   description String
-
   amount Float
+
   createdAt DateTime @default(now())
 }
 
 //////////////////////////////////////////////////////
 // ENUMS
 //////////////////////////////////////////////////////
+
+enum DoctorRole {
+  ADMIN
+  DOCTOR
+  PHARMACY
+  LAB
+}
+
+enum PharmacyStatus {
+  PENDING
+  PROCESSING
+  READY
+  CANCELLED
+}
 
 enum BillStatus {
   PENDING

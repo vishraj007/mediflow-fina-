@@ -12,13 +12,29 @@ export default function DoctorLogin() {
   const handleLogin = async () => {
     const res = await fetch("/api/doctor/login", {
       method: "POST",
+      headers: {
+        "Content-Type": "application/json",
+      },
       body: JSON.stringify({ email, password }),
     });
 
-    if (res.ok) {
-      router.push("/doctor/dashboard");
+    const data = await res.json();
+
+    if (data.success) {
+      if (data.doctor.role === "ADMIN") {
+        router.push("/admin/dashboard");
+      } 
+      else if (data.doctor.role === "PHARMACY") {
+        router.push("/pharmacy/dashboard");
+      } 
+      else if (data.doctor.role === "LAB") {
+        router.push("/lab/dashboard");
+      } 
+      else {
+        router.push("/doctor/dashboard");
+      }
     } else {
-      alert("Login failed");
+      alert(data.error || "Login failed");
     }
   };
 

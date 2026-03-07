@@ -1,6 +1,6 @@
 "use client";
 
-import { useEffect } from "react";
+import { useEffect, useState } from "react";
 
 export default function PayBillButton({
   amount,
@@ -10,70 +10,104 @@ export default function PayBillButton({
   billId: string;
 }) {
 
+  const [loading, setLoading] = useState(false);
+
   useEffect(() => {
-    const script = document.createElement("script");
-    script.src = "https://checkout.razorpay.com/v1/checkout.js";
-    script.async = true;
-    document.body.appendChild(script);
+    const existingScript = document.getElementById("razorpay-script");
+
+    if (!existingScript) {
+      const script = document.createElement("script");
+      script.id = "razorpay-script";
+      script.src = "https://checkout.razorpay.com/v1/checkout.js";
+      script.async = true;
+      document.body.appendChild(script);
+    }
   }, []);
 
   const handlePayment = async () => {
 
-    const res = await fetch("/api/payment/create-order", {
-      method: "POST",
-      headers: {
-        "Content-Type": "application/json",
-      },
-      body: JSON.stringify({
-        amount,
-        billId,
-      }),
-    });
+    try {
 
-    const data = await res.json();
+      setLoading(true);
 
-    const options = {
-      key: process.env.NEXT_PUBLIC_RAZORPAY_KEY_ID,
-      amount: data.amount,
-      currency: "INR",
-      name: "MediFlow Hospital",
-      description: "Hospital Bill Payment",
-      order_id: data.orderId,
+      const res = await fetch("/api/payment/create-order", {
+        method: "POST",
+        headers: {
+          "Content-Type": "application/json",
+        },
+        body: JSON.stringify({
+          amount,
+          billId,
+        }),
+      });
 
-      handler: async function () {
+      const data = await res.json();
 
-        await fetch("/api/payment/success", {
-          method: "POST",
-          headers: {
-            "Content-Type": "application/json",
-          },
-          body: JSON.stringify({
-            billId,
-            amount, // ✅ send amount for partial payment
-          }),
-        });
+      if (!data?.orderId) {
+        alert("Payment initialization failed");
+        setLoading(false);
+        return;
+      }
 
-        alert("Payment Successful 🎉");
+      const options = {
+        key: process.env.NEXT_PUBLIC_RAZORPAY_KEY_ID,
+        amount: data.amount,
+        currency: "INR",
+        name: "MediFlow Hospital",
+        description: "Hospital Bill Payment",
+        order_id: data.orderId,
 
-        window.location.reload();
-      },
+        handler: async function () {
 
-      theme: {
-        color: "#38bdf8",
-      },
-    };
+          await fetch("/api/payment/success", {
+            method: "POST",
+            headers: {
+              "Content-Type": "application/json",
+            },
+            body: JSON.stringify({
+              billId,
+              amount, // partial payment amount
+            }),
+          });
 
-    const rzp = new (window as any).Razorpay(options);
+          alert("Payment Successful 🎉");
 
-    rzp.open();
+          window.location.reload();
+        },
+
+        theme: {
+          color: "#38bdf8",
+        },
+      };
+
+      const Razorpay = (window as any).Razorpay;
+
+      if (!Razorpay) {
+        alert("Razorpay SDK not loaded");
+        setLoading(false);
+        return;
+      }
+
+      const rzp = new Razorpay(options);
+      rzp.open();
+
+    } catch (error) {
+
+      console.error(error);
+      alert("Payment failed");
+
+    } finally {
+      setLoading(false);
+    }
   };
 
   return (
     <button
       onClick={handlePayment}
-      className="mt-6 w-full py-3 rounded-xl bg-sky-500 hover:bg-sky-400 text-black font-bold"
+      disabled={loading}
+      className="mt-6 w-full py-3 rounded-xl bg-sky-500 hover:bg-sky-400 disabled:opacity-60 text-black font-bold"
     >
-      Pay ₹{amount}
+      {loading ? "Processing..." : `Pay ₹${amount}`}
     </button>
   );
 }

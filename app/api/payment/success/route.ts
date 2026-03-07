@@ -11,15 +11,24 @@ export async function POST(req: Request) {
   });
 
   if (!bill) {
-    return NextResponse.json({ error: "Bill not found" }, { status: 404 });
+    return NextResponse.json(
+      { error: "Bill not found" },
+      { status: 404 }
+    );
   }
 
   const newPaidAmount = bill.paidAmount + amount;
 
-  let newStatus: BillStatus = BillStatus.GENERATED;
+  let newStatus: BillStatus = BillStatus.PENDING;
 
+  // FULL PAYMENT
   if (newPaidAmount >= bill.totalAmount) {
     newStatus = BillStatus.PAID;
+  }
+
+  // PARTIAL PAYMENT
+  else if (newPaidAmount > 0) {
+    newStatus = BillStatus.GENERATED;
   }
 
   await prisma.bill.update({

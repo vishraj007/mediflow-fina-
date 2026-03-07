@@ -48,27 +48,35 @@ export default async function BillPage({ params }: Props) {
     include: { user: true },
   });
 
-  // ✅ remaining calculation
-  const remainingAmount = bill.totalAmount - bill.paidAmount;
+  // ✅ Prevent negative remaining values
+  const remainingAmount = Math.max(
+    bill.totalAmount - bill.paidAmount,
+    0
+  );
 
   return (
     <div className="min-h-screen bg-[#080c14] text-slate-200">
 
+      {/* NAVBAR */}
       <nav className="flex justify-between px-8 py-4 border-b border-white/10">
         <div className="font-bold">MediFlow</div>
 
-        <Link href="/dashboard" className="text-sm text-slate-400">
+        <Link
+          href="/dashboard"
+          className="text-sm text-slate-400 hover:text-white"
+        >
           Back
         </Link>
       </nav>
 
       <div className="max-w-3xl mx-auto py-10 space-y-6">
 
+        {/* HEADER */}
         <div className="flex justify-between">
 
           <div>
             <h1 className="text-2xl font-bold">
-              {request?.title ?? "Bill"}
+              {request?.title ?? "Patient Bill"}
             </h1>
 
             <p className="text-sm text-slate-400">
@@ -76,16 +84,22 @@ export default async function BillPage({ params }: Props) {
             </p>
           </div>
 
-          <span className={`px-3 py-1 rounded ${billStatusBadge(bill.status)}`}>
+          <span
+            className={`px-3 py-1 rounded text-xs font-semibold ${billStatusBadge(bill.status)}`}
+          >
             {bill.status}
           </span>
 
         </div>
 
+        {/* BILL ITEMS */}
         <div className="border border-white/10 rounded-xl overflow-hidden">
 
           {bill.items.map((item) => (
-            <div key={item.id} className="px-6 py-4 border-b border-white/10">
+            <div
+              key={item.id}
+              className="px-6 py-4 border-b border-white/10"
+            >
 
               <p className="font-semibold">
                 {item.description}
@@ -93,12 +107,14 @@ export default async function BillPage({ params }: Props) {
 
               <div className="flex justify-between mt-2">
 
-                <span className={`text-xs px-2 py-1 rounded ${itemTypeColor(item.itemType)}`}>
+                <span
+                  className={`text-xs px-2 py-1 rounded ${itemTypeColor(item.itemType)}`}
+                >
                   {item.itemType}
                 </span>
 
-                <span>
-                  ₹{item.amount}
+                <span className="font-semibold">
+                  ₹{Number(item.amount).toLocaleString("en-IN")}
                 </span>
 
               </div>
@@ -112,17 +128,17 @@ export default async function BillPage({ params }: Props) {
 
             <div className="flex justify-between text-sm">
               <p>Total</p>
-              <p>₹{bill.totalAmount}</p>
+              <p>₹{Number(bill.totalAmount).toLocaleString("en-IN")}</p>
             </div>
 
             <div className="flex justify-between text-sm text-emerald-400">
               <p>Paid</p>
-              <p>₹{bill.paidAmount}</p>
+              <p>₹{Number(bill.paidAmount).toLocaleString("en-IN")}</p>
             </div>
 
             <div className="flex justify-between text-lg font-bold">
               <p>Remaining</p>
-              <p>₹{remainingAmount}</p>
+              <p>₹{Number(remainingAmount).toLocaleString("en-IN")}</p>
             </div>
 
           </div>

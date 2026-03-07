@@ -6,23 +6,25 @@ const isPublicRoute = createRouteMatcher([
   "/sign-in(.*)",
   "/sign-up(.*)",
 
-  // Doctor system (JWT)
+  // Doctor system
   "/doctor(.*)",
-  "/admin(.*)",            // ✅ added admin
-  "/pharmacy(.*)",         // optional but recommended
-  "/lab(.*)",              // optional but recommended
+  "/admin(.*)",
+  "/pharmacy(.*)",
+  "/lab(.*)",
 
   // Doctor APIs
   "/api/doctor(.*)",
   "/api/lab(.*)",
 
   // Admin APIs
-  "/api/admin(.*)",        // ✅ added admin api
+  "/api/admin(.*)",
+
+  // AI API (ADD THIS)
+  "/api/ai(.*)",
 
   "/api/request/flow",
   "/api/request/activity",
 ]);
-
 export default clerkMiddleware(async (auth, req) => {
   const { userId } = await auth();
 

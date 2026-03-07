@@ -3,8 +3,9 @@ import jwt from "jsonwebtoken"
 import { prisma } from "@/lib/prisma"
 
 export async function getDoctorFromToken() {
-//@ts-ignore
-  const token = cookies().get("doctor_token")?.value
+
+  const cookieStore = await cookies()   // ✅ Next.js 16 fix
+  const token = cookieStore.get("doctor_token")?.value
 
   if (!token) return null
 
@@ -12,7 +13,7 @@ export async function getDoctorFromToken() {
 
     const decoded = jwt.verify(
       token,
-      process.env.JWT_SECRET!
+      process.env.JWT_SECRET as string
     ) as { doctorId: string }
 
     const doctor = await prisma.doctor.findUnique({

@@ -10,31 +10,40 @@ export default function DoctorLogin() {
   const [password, setPassword] = useState("");
 
   const handleLogin = async () => {
-    const res = await fetch("/api/doctor/login", {
-      method: "POST",
-      headers: {
-        "Content-Type": "application/json",
-      },
-      body: JSON.stringify({ email, password }),
-    });
+    try {
+      const res = await fetch("/api/doctor/login", {
+        method: "POST",
+        headers: {
+          "Content-Type": "application/json",
+        },
+        body: JSON.stringify({ email, password }),
+      });
 
-    const data = await res.json();
+      const data = await res.json();
 
-    if (data.success) {
-      if (data.doctor.role === "ADMIN") {
+      if (!data.success) {
+        alert(data.error || "Login failed");
+        return;
+      }
+
+      const role = data.doctor.role;
+
+      if (role === "ADMIN") {
         router.push("/admin/dashboard");
       } 
-      else if (data.doctor.role === "PHARMACY") {
+      else if (role === "PHARMACY") {
         router.push("/pharmacy/dashboard");
       } 
-      else if (data.doctor.role === "LAB") {
+      else if (role === "LAB") {
         router.push("/lab/dashboard");
       } 
       else {
         router.push("/doctor/dashboard");
       }
-    } else {
-      alert(data.error || "Login failed");
+
+    } catch (error) {
+      console.error(error);
+      alert("Something went wrong");
     }
   };
 
@@ -44,11 +53,10 @@ export default function DoctorLogin() {
   return (
     <div className="min-h-screen bg-[#080c14] text-slate-200 font-sans flex items-center justify-center px-4 relative overflow-hidden">
 
-      {/* Background glows */}
+      {/* Background */}
       <div className="absolute inset-0 pointer-events-none">
         <div className="absolute top-[-20%] left-[-10%] w-[500px] h-[500px] rounded-full bg-emerald-500/5 blur-[120px]" />
         <div className="absolute bottom-[-20%] right-[-10%] w-[400px] h-[400px] rounded-full bg-sky-500/5 blur-[100px]" />
-        <div className="absolute inset-0 bg-[linear-gradient(rgba(255,255,255,0.012)_1px,transparent_1px),linear-gradient(90deg,rgba(255,255,255,0.012)_1px,transparent_1px)] bg-[size:64px_64px]" />
       </div>
 
       {/* Card */}
@@ -56,66 +64,72 @@ export default function DoctorLogin() {
 
         {/* Logo */}
         <div className="flex flex-col items-center mb-8">
-          <div className="flex items-center gap-2 text-slate-100 font-bold text-lg tracking-tight mb-3">
-            <span className="w-2 h-2 rounded-full bg-emerald-400 shadow-[0_0_10px_theme(colors.emerald.400)] animate-pulse" />
+          <div className="flex items-center gap-2 text-slate-100 font-bold text-lg">
+            <span className="w-2 h-2 rounded-full bg-emerald-400 animate-pulse" />
             MediFlow
           </div>
-          <span className="text-[11px] font-semibold uppercase tracking-widest text-emerald-400/70 bg-emerald-400/10 px-3 py-1 rounded-full ring-1 ring-emerald-400/20">
+
+          <span className="text-xs uppercase tracking-widest text-emerald-400 bg-emerald-400/10 px-3 py-1 rounded-full mt-2">
             Doctor Portal
           </span>
         </div>
 
-        {/* Form card */}
+        {/* Login Card */}
         <div className="bg-white/[0.03] border border-white/[0.07] rounded-2xl p-8 space-y-5">
+
           <div>
-            <h1 className="text-xl font-extrabold tracking-tight text-slate-100">
+            <h1 className="text-xl font-bold text-slate-100">
               Welcome back
             </h1>
-            <p className="text-sm text-slate-500 mt-1 font-light">
-              Sign in to access your patient dashboard
+
+            <p className="text-sm text-slate-500 mt-1">
+              Sign in to access your dashboard
             </p>
           </div>
 
           {/* Email */}
-          <div className="space-y-1.5">
-            <label className="text-[11px] font-semibold uppercase tracking-widest text-slate-500">
+          <div>
+            <label className="text-xs text-slate-500 uppercase">
               Email
             </label>
+
             <input
-              placeholder="doctor@mediflow.com"
               type="email"
+              placeholder="doctor@mediflow.com"
               className={inputClass}
               onChange={(e) => setEmail(e.target.value)}
             />
           </div>
 
           {/* Password */}
-          <div className="space-y-1.5">
-            <label className="text-[11px] font-semibold uppercase tracking-widest text-slate-500">
+          <div>
+            <label className="text-xs text-slate-500 uppercase">
               Password
             </label>
+
             <input
-              placeholder="••••••••"
               type="password"
+              placeholder="••••••••"
               className={inputClass}
               onChange={(e) => setPassword(e.target.value)}
             />
           </div>
 
-          {/* Login button */}
+          {/* Button */}
           <button
             onClick={handleLogin}
-            className="w-full py-3 rounded-xl bg-emerald-500/10 text-emerald-400 ring-1 ring-emerald-500/30 hover:bg-emerald-500/20 hover:ring-emerald-400/50 hover:-translate-y-0.5 text-sm font-bold tracking-tight transition-all duration-200 mt-2"
+            className="w-full py-3 rounded-xl bg-emerald-500/20 text-emerald-400 hover:bg-emerald-500/30 transition"
           >
             Sign In →
           </button>
+
         </div>
 
-        {/* Back link */}
+        {/* Back */}
         <div className="text-center mt-6">
           <Link
             href="/"
-            className="text-xs text-slate-600 hover:text-slate-400 transition-colors"
+            className="text-xs text-slate-500 hover:text-slate-300"
           >
             ← Back to home
           </Link>

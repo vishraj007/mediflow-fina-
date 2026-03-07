@@ -243,22 +243,23 @@ model PharmacyOrder {
 //////////////////////////////////////////////////////
 
 model Bill {
-  id String @id @default(cuid())
+  id          String   @id @default(cuid())
 
-  requestId String
-  request   Request @relation(fields: [requestId], references: [id])
+  requestId   String
+  request     Request  @relation(fields: [requestId], references: [id])
 
-  userId String
-  user   User @relation(fields: [userId], references: [id])
+  userId      String
+  user        User     @relation(fields: [userId], references: [id])
 
-  totalAmount Float @default(0)
-  status BillStatus @default(PENDING)
+  totalAmount Float
+  paidAmount  Float    @default(0)
 
-  createdAt DateTime @default(now())
+  status      BillStatus @default(PENDING)
 
-  items BillItem[]
+  createdAt   DateTime @default(now())
+
+  items       BillItem[]
 }
-
 model BillItem {
   id String @id @default(cuid())
 

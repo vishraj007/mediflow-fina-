@@ -5,9 +5,20 @@ const isPublicRoute = createRouteMatcher([
   "/",
   "/sign-in(.*)",
   "/sign-up(.*)",
+
+  // Doctor system (JWT)
   "/doctor(.*)",
+  "/admin(.*)",            // ✅ added admin
+  "/pharmacy(.*)",         // optional but recommended
+  "/lab(.*)",              // optional but recommended
+
+  // Doctor APIs
   "/api/doctor(.*)",
   "/api/lab(.*)",
+
+  // Admin APIs
+  "/api/admin(.*)",        // ✅ added admin api
+
   "/api/request/flow",
   "/api/request/activity",
 ]);
@@ -20,12 +31,12 @@ export default clerkMiddleware(async (auth, req) => {
     return NextResponse.redirect(new URL("/dashboard", req.url));
   }
 
-  // Protect routes except public ones
+  // Protect everything except public routes
   if (!isPublicRoute(req)) {
     await auth.protect();
   }
 
-  return NextResponse.next(); // important
+  return NextResponse.next();
 });
 
 export const config = {

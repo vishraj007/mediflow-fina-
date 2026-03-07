@@ -18,6 +18,7 @@ export default function PayBillButton({
   }, []);
 
   const handlePayment = async () => {
+
     const res = await fetch("/api/payment/create-order", {
       method: "POST",
       headers: {
@@ -40,6 +41,7 @@ export default function PayBillButton({
       order_id: data.orderId,
 
       handler: async function () {
+
         await fetch("/api/payment/success", {
           method: "POST",
           headers: {
@@ -47,10 +49,12 @@ export default function PayBillButton({
           },
           body: JSON.stringify({
             billId,
+            amount, // ✅ send amount for partial payment
           }),
         });
 
         alert("Payment Successful 🎉");
+
         window.location.reload();
       },
 
@@ -60,6 +64,7 @@ export default function PayBillButton({
     };
 
     const rzp = new (window as any).Razorpay(options);
+
     rzp.open();
   };
 

@@ -1,41 +1,78 @@
-import { prisma } from "@/lib/prisma";
-import bcrypt from "bcryptjs";
-import jwt from "jsonwebtoken";
-import { NextResponse } from "next/server";
+import { prisma } from "@/lib/prisma"
+import bcrypt from "bcryptjs"
+import jwt from "jsonwebtoken"
+import { NextResponse } from "next/server"
 
 export async function POST(req: Request) {
 
-  const { email, password } = await req.json();
+  try {
 
-  const doctor = await prisma.doctor.findUnique({
-    where: { email }
-  });
+    const { email, password } = await req.json()
 
-  if (!doctor) {
-    return NextResponse.json({ error: "Doctor not found" }, { status: 404 });
+    if (!email || !password) {
+      return NextResponse.json(
+        { error: "Email and password required" },
+        { status: 400 }
+      )
+    }
+
+    const doctor = await prisma.doctor.findUnique({
+      where: { email }
+    })
+
+    if (!doctor) {
+      return NextResponse.json(
+        { error: "Doctor not found" },
+        { status: 404 }
+      )
+    }
+
+    const valid = await bcrypt.compare(password, doctor.password)
+
+    if (!valid) {
+      return NextResponse.json(
+        { error: "Invalid password" },
+        { status: 401 }
+      )
+    }
+
+    // ✅ include role in token
+    const token = jwt.sign(
+      {
+        doctorId: doctor.id,
+        role: doctor.role
+      },
+      process.env.JWT_SECRET as string,
+      { expiresIn: "1d" }
+    )
+
+    const res = NextResponse.json({
+      success: true,
+      doctor: {
+        id: doctor.id,
+        role: doctor.role,
+        name: doctor.name
+      }
+    })
+
+    res.cookies.set("doctor_token", token, {
+      httpOnly: true,
+      secure: process.env.NODE_ENV === "production",
+      sameSite: "lax",
+      path: "/",
+      maxAge: 60 * 60 * 24
+    })
+
+    return res
+
+  } catch (error) {
+
+    console.error(error)
+
+    return NextResponse.json(
+      { error: "Server error" },
+      { status: 500 }
+    )
+
   }
-
-  const passwordMatch = await bcrypt.compare(password, doctor.password);
-
-  if (!passwordMatch) {
-    return NextResponse.json({ error: "Invalid password" }, { status: 401 });
-  }
-
-  const token = jwt.sign(
-    { doctorId: doctor.id },
-    process.env.JWT_SECRET!,
-    { expiresIn: "7d" }
-  );
-
-  const response = NextResponse.json({
-    success: true,
-    role: doctor.role
-  });
-
-  response.cookies.set("doctor_token", token, {
-    httpOnly: true,
-    path: "/",
-  });
-
-  return response;
 }

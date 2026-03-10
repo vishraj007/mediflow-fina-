@@ -1,4 +1,4 @@
-// Place at: app/doctor/admin/dashboard/page.tsx
+
 
 import { prisma } from "@/lib/prisma";
 import { getAdminFromToken } from "@/lib/doctorAuth";
